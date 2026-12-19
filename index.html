@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YarnLab — сайт временно недоступен</title>
+<meta name="description" content="Сайт YarnLab временно недоступен. Посмотрите наличие пряжи и закажите напрямую в Telegram или по телефону.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="./">Yarn<span>Lab</span></a>
+    <nav>
+      <a class="btn primary" href="nalichie.html">Наличие</a>
+      <a class="btn tg hide-sm js-tg hidden" target="_blank" rel="noopener">Telegram</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="notice">
+    <h1 class="js-title"></h1>
+    <p class="js-text"></p>
+    <div class="actions">
+      <a class="btn primary" href="nalichie.html">Посмотреть наличие и заказать</a>
+      <a class="btn tg js-tg hidden" target="_blank" rel="noopener"></a>
+      <a class="btn js-phone hidden"></a>
+    </div>
+    <div class="mp js-mp hidden">Мы на связи: </div>
+  </section>
+</main>
+<footer class="wrap">Аварийная страница. Обычный сайт вернётся после восстановления работы хостинга.</footer>
+<script>
+(function () {
+  var c = window.SITE_CONFIG || {};
+  document.querySelector(".js-title").textContent = c.notice_title || "";
+  document.querySelector(".js-text").textContent = c.notice_text || "";
+  var tgLink = c.arina_telegram_link || "";
+  document.querySelectorAll(".js-tg").forEach(function (a) {
+    if (!tgLink) return;
+    a.href = tgLink;
+    if (!a.textContent) a.textContent = "Написать " + (c.arina_name_dat || "") + " в Telegram";
+    a.classList.remove("hidden");
+  });
+  if (c.arina_phone) {
+    var p = document.querySelector(".js-phone");
+    p.href = "tel:" + c.arina_phone.replace(/[^+\d]/g, "");
+    p.textContent = "Позвонить: " + c.arina_phone;
+    p.classList.remove("hidden");
+  }
+  if ((c.links || []).length) {
+    var mp = document.querySelector(".js-mp");
+    c.links.forEach(function (m) {
+      var a = document.createElement("a");
+      a.href = m.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = m.name;
+      mp.appendChild(a);
+    });
+    mp.classList.remove("hidden");
+  }
+})();
+</script>
+</body>
+</html>

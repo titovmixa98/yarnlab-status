@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Наличие пряжи — YarnLab · YarnKing</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="./">Yarn<span>Lab</span></a>
+    <nav>
+      <a class="btn" href="./">Главная</a>
+      <a class="btn tg hide-sm js-tg hidden" target="_blank" rel="noopener">Telegram</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="notice">
+    <h1>Наличие пряжи</h1>
+    <p>Выберите цвета и количество мотков, нажмите «В заказ», затем отправьте список <span class="js-arina"></span> —
+      в Telegram или продиктуйте по телефону. Мы подтвердим наличие, стоимость и доставку.</p>
+    <div class="meta js-updated"></div>
+  </section>
+  <div class="toolbar">
+    <input type="search" class="js-q" placeholder="Поиск: бренд, линейка, артикул или цвет">
+    <select class="js-brand"><option value="">Все бренды</option></select>
+    <label class="meta"><input type="checkbox" class="js-photo"> только с фото</label>
+  </div>
+  <div class="meta js-count"></div>
+  <div class="js-list"></div>
+  <div class="meta js-more hidden" style="margin:18px 0"><button class="btn js-morebtn">Показать ещё</button></div>
+</main>
+<footer class="wrap">Остатки обновляются вручную во время восстановления сайта, точное наличие подтвердит <span class="js-arina"></span>.</footer>
+
+<div class="cartbar hidden js-cartbar">
+  <div class="wrap">
+    <span class="sum js-sum"></span>
+    <button class="btn js-toggle">Список</button>
+    <a class="btn tg js-send" target="_blank" rel="noopener">Отправить в Telegram</a>
+    <button class="btn js-copy">Скопировать текст</button>
+    <a class="btn js-phone hidden"></a>
+    <button class="btn js-clear">Очистить</button>
+    <div class="cart-list js-cartlist"><table class="js-carttable"></table></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var c = window.SITE_CONFIG || {};
+  var tgLink = c.arina_telegram_link || "";
+  document.querySelectorAll(".js-arina").forEach(function (s) { s.textContent = c.arina_name_dat || c.arina_name || "менеджеру"; });
+  document.querySelectorAll(".js-tg").forEach(function (a) {
+    if (!tgLink) return; a.href = tgLink; a.textContent = "Написать " + (c.arina_name_dat || ""); a.classList.remove("hidden");
+  });
+  if (c.arina_phone) {
+    var p = document.querySelector(".cartbar .js-phone");
+    p.href = "tel:" + c.arina_phone.replace(/[^+\d]/g, ""); p.textContent = "Позвонить"; p.classList.remove("hidden");
+  }
+
+  var PAGE = 240, shown = PAGE, all = [], filtered = [];
+  var cart = JSON.parse(localStorage.getItem("yk_cart") || "{}");
+  var $ = function (s) { return document.querySelector(s); };
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (ch) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[ch]; }); }
+  function key(it) { return it.id + "|" + it.color; }
+  function label(it) { return [it.brand, it.line].filter(Boolean).join(" ") + " — " + it.id + " " + it.color + (it.color_name ? " (" + it.color_name + ")" : ""); }
+  function stockText(it) {
+    var cls = it.total >= 10 ? "ok" : "few";
+    var parts = [];
+    if (it.shakhty > 0) parts.push("Шахты " + it.shakhty);
+    if (it.moscow > 0) parts.push("Москва " + it.moscow);
+    return '<span class="' + cls + '">' + it.total + " мот.</span> · " + parts.join(", ");
+  }
+
+  function render() {
+    var list = $(".js-list"); list.innerHTML = "";
+    var groups = {}, order = [];
+    filtered.slice(0, shown).forEach(function (it) {
+      var g = (it.brand || "") + " " + (it.line || "") + " · " + it.id;
+      if (!groups[g]) { groups[g] = []; order.push(g); }
+      groups[g].push(it);
+    });
+    order.forEach(function (g) {
+      var items = groups[g], first = items[0];
+      var sec = document.createElement("section"); sec.className = "line";
+      sec.innerHTML = "<h2>" + esc([first.brand, first.line].filter(Boolean).join(" ") || first.id) + "</h2>" +
+        '<div class="sub">' + esc(first.id) + " · цветов в наличии: " + items.length + "</div>";
+      var grid = document.createElement("div"); grid.className = "grid"; grid.style.marginTop = "10px";
+      items.forEach(function (it) {
+        var el = document.createElement("div"); el.className = "item";
+        var price = (c.show_prices && it.price_skein) ? '<div class="price">≈ ' + it.price_skein + " ₽ / моток</div>" : "";
+        el.innerHTML =
+          '<div class="ph">' + (it.photo ? '<img loading="lazy" alt="' + esc(label(it)) + '" src="' + esc(it.photo) + '">' : '<span class="nophoto">нет фото</span>') + "</div>" +
+          '<div class="body"><div class="name">' + esc(it.color_name || ("цвет " + it.color)) + "</div>" +
+          '<div class="art">' + esc(it.id) + " · " + esc(it.color) + "</div>" +
+          '<div class="stock">' + stockText(it) + "</div>" + price +
+          '<div class="add"><input type="number" min="1" max="' + it.total + '" value="' + (cart[key(it)] ? cart[key(it)].qty : 1) + '">' +
+          '<button class="btn primary">' + (cart[key(it)] ? "В заказе ✓" : "В заказ") + "</button></div></div>";
+        el.querySelector("button").addEventListener("click", function () {
+          var q = parseInt(el.querySelector("input").value, 10) || 1;
+          q = Math.max(1, Math.min(q, it.total));
+          cart[key(it)] = { label: label(it), qty: q };
+          save(); this.textContent = "В заказе ✓";
+        });
+        grid.appendChild(el);
+      });
+      sec.appendChild(grid); list.appendChild(sec);
+    });
+    $(".js-count").textContent = "Найдено позиций: " + filtered.length + (filtered.length > shown ? " (показаны первые " + shown + ")" : "");
+    $(".js-more").classList.toggle("hidden", filtered.length <= shown);
+  }
+
+  function applyFilter() {
+    var q = $(".js-q").value.trim().toLowerCase(), b = $(".js-brand").value, ph = $(".js-photo").checked;
+    filtered = all.filter(function (it) {
+      if (b && it.brand !== b) return false;
+      if (ph && !it.photo) return false;
+      if (!q) return true;
+      return (it.brand + " " + it.line + " " + it.id + " " + it.color + " " + it.color_name + " " + it.title).toLowerCase().indexOf(q) >= 0;
+    });
+    shown = PAGE; render();
+  }
+
+  function orderText() {
+    var lines = Object.keys(cart).map(function (k, i) { return (i + 1) + ". " + cart[k].label + " — " + cart[k].qty + " мот."; });
+    return "Здравствуйте! Хочу заказать пряжу:\n" + lines.join("\n") + "\n\nИмя:\nГород и способ доставки:";
+  }
+  function save() {
+    localStorage.setItem("yk_cart", JSON.stringify(cart));
+    var n = Object.keys(cart).length, sum = 0;
+    Object.keys(cart).forEach(function (k) { sum += cart[k].qty; });
+    $(".js-cartbar").classList.toggle("hidden", n === 0);
+    $(".js-sum").textContent = "В заказе: " + n + " поз., " + sum + " мот.";
+    var send = $(".js-send");
+    if (tgLink) { send.href = tgLink; send.classList.remove("hidden"); }
+    else send.classList.add("hidden");
+    var t = $(".js-carttable"); t.innerHTML = "";
+    Object.keys(cart).forEach(function (k) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(cart[k].label) + "</td><td>" + cart[k].qty + " мот.</td><td><button class='rm' title='Убрать'>×</button></td>";
+      tr.querySelector(".rm").addEventListener("click", function () { delete cart[k]; save(); render(); });
+      t.appendChild(tr);
+    });
+  }
+
+  // Telegram по номеру не принимает готовый текст — копируем заказ перед открытием чата
+  $(".js-send").addEventListener("click", function () {
+    var txt = orderText();
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(function () {});
+    toast("Текст заказа скопирован — вставьте его в чат с " + (c.arina_name_dat ? "Ариной" : "менеджером") + " (долгое нажатие → «Вставить»).");
+  });
+  function toast(msg) {
+    var t = document.createElement("div");
+    t.textContent = msg;
+    t.style.cssText = "position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2b2420;color:#fff;padding:10px 16px;border-radius:12px;z-index:30;max-width:90vw;font-size:14px";
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 6000);
+  }
+  $(".js-toggle").addEventListener("click", function () { $(".js-cartlist").classList.toggle("open"); });
+  $(".js-clear").addEventListener("click", function () { cart = {}; save(); render(); });
+  $(".js-copy").addEventListener("click", function () {
+    var txt = orderText();
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+      function () { alert("Текст заказа скопирован. Отправьте его " + (c.arina_name_dat || "менеджеру") + "."); },
+      function () { prompt("Скопируйте текст заказа:", txt); });
+  });
+  $(".js-morebtn").addEventListener("click", function () { shown += PAGE; render(); });
+  ["input", "change"].forEach(function (ev) {
+    $(".js-q").addEventListener(ev, applyFilter); $(".js-brand").addEventListener(ev, applyFilter); $(".js-photo").addEventListener(ev, applyFilter);
+  });
+
+  fetch("catalog.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+    all = d.items || [];
+    // линейки с фото и большим остатком — выше; внутри линейки цвета с фото — первыми
+    var lineScore = {};
+    all.forEach(function (i) { var k = i.id; lineScore[k] = lineScore[k] || { ph: 0, tot: 0 }; if (i.photo) lineScore[k].ph++; lineScore[k].tot += i.total; });
+    all.sort(function (a, b) {
+      var la = lineScore[a.id], lb = lineScore[b.id];
+      if ((la.ph > 0) !== (lb.ph > 0)) return la.ph > 0 ? -1 : 1;
+      if (a.id !== b.id) return lb.tot - la.tot || (a.id < b.id ? -1 : 1);
+      if (!!a.photo !== !!b.photo) return a.photo ? -1 : 1;
+      return b.total - a.total;
+    });
+    var dt = d.generated_at ? new Date(d.generated_at) : null;
+    $(".js-updated").textContent = dt ? "Остатки на " + dt.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+    var brands = Array.from(new Set(all.map(function (i) { return i.brand; }).filter(Boolean))).sort();
+    var sel = $(".js-brand");
+    brands.forEach(function (b) { var o = document.createElement("option"); o.value = b; o.textContent = b; sel.appendChild(o); });
+    applyFilter(); save();
+  });
+})();
+</script>
+</body>
+</html>
